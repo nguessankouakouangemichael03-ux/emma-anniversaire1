@@ -1,0 +1,346 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>LOVE.OS // EMMA</title>
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,200;0,300;1,200;1,300&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet"/>
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+:root{--blush:#f2cfc8;--fog:#dcd6f7;--cream:#fdf6f0;--deep:#06040d;--gold:#c9a96e;--green:#a8e6c8;--muted:#5a4d5e}
+html,body{width:100%;height:100%;overflow:hidden;background:radial-gradient(ellipse at 50% 40%,#1a0f24,var(--deep) 70%);font-family:'Space Mono',monospace}
+@media(pointer:fine){html,body,button{cursor:none}}
+@media(pointer:coarse){#cursor,#cursor-dot{display:none}}
+#bg{position:fixed;inset:0;z-index:0;pointer-events:none}
+#cursor{position:fixed;width:26px;height:26px;border:1px solid rgba(242,207,200,.5);border-radius:50%;pointer-events:none;z-index:9999;transform:translate(-50%,-50%)}
+#cursor-dot{position:fixed;width:3px;height:3px;background:var(--blush);border-radius:50%;pointer-events:none;z-index:9999;transform:translate(-50%,-50%)}
+.scene{position:fixed;inset:0;z-index:10;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:24px;opacity:0;visibility:hidden;transition:opacity 1.4s ease,visibility 1.4s ease}
+.scene.active{opacity:1;visibility:visible}
+@keyframes blink{50%{opacity:0}}
+@keyframes spin{to{transform:rotate(360deg)}}
+@keyframes pulse{0%,100%{transform:scale(1);opacity:.7}50%{transform:scale(2.5);opacity:1}}
+@keyframes shake{25%{transform:translateX(-7px)}75%{transform:translateX(7px)}}
+.serif{font-family:'Cormorant Garamond',serif;font-weight:200}
+.tag{font-size:.58rem;letter-spacing:.28em;text-transform:uppercase;color:var(--gold);opacity:.6;margin-bottom:22px}
+.blink-cur{display:inline-block;width:7px;height:1em;background:var(--green);vertical-align:text-bottom;animation:blink .9s step-end infinite;margin-left:2px}
+.btn{padding:11px 32px;border:1px solid rgba(255,255,255,.15);background:transparent;color:var(--cream);font:inherit;font-size:.62rem;letter-spacing:.14em;text-transform:uppercase;border-radius:2px;transition:all .3s}
+.btn:hover{border-color:var(--blush);color:var(--blush);transform:scale(1.05)}
+.btn.yes:hover{border-color:var(--green);color:var(--green)}
+.warn{min-height:1.4em;font-size:.62rem;letter-spacing:.08em;color:rgba(242,207,200,.55);margin-top:16px;font-style:italic}
+
+/* LOCK */
+#lock .q{font-size:clamp(1.2rem,4.4vw,1.8rem);color:var(--cream);line-height:1.5;max-width:420px;margin-bottom:26px}
+#pw{width:min(300px,80vw);padding:11px 14px;background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.15);border-radius:2px;color:var(--blush);font:inherit;font-size:16px;letter-spacing:.12em;text-align:center;outline:none;margin-bottom:16px}
+#pw:focus{border-color:var(--blush)}
+#pw.shake{animation:shake .35s}
+
+/* S0 */
+.orb{position:relative;display:flex;align-items:center;justify-content:center}
+.ring{width:90px;height:90px;border-radius:50%;border:1px solid rgba(242,207,200,.25);border-top-color:var(--blush);animation:spin 1.8s linear infinite}
+.ring2{position:absolute;width:65px;height:65px;border-radius:50%;border:1px solid rgba(220,214,247,.15);border-bottom-color:var(--fog);animation:spin 2.6s linear infinite reverse}
+.core{position:absolute;width:8px;height:8px;background:var(--blush);border-radius:50%;animation:pulse 1.2s ease-in-out infinite;box-shadow:0 0 12px var(--blush)}
+.boot{margin-top:28px;font-size:.58rem;letter-spacing:.28em;color:rgba(168,230,200,.5);text-transform:uppercase;animation:blink 1s step-end infinite}
+
+/* S1 */
+.lines{text-align:left;width:min(340px,85vw);margin-top:8px}
+.ln{font-size:.65rem;letter-spacing:.06em;color:rgba(168,230,200,.4);line-height:2.2;opacity:0;transform:translateX(-6px);transition:all .5s ease}
+.ln.on{opacity:1;transform:none}
+.ok{color:var(--green)}.val{color:var(--blush)}.gt{color:var(--gold)}
+
+/* S2 */
+.bar-wrap{width:min(300px,80vw);height:2px;background:rgba(255,255,255,.07);margin-bottom:28px;overflow:hidden}
+#scan-bar{height:100%;width:0;background:linear-gradient(to right,var(--fog),var(--blush));transition:width 3.5s cubic-bezier(.4,0,.2,1)}
+#scan-bar.full{width:100%}
+#scan-text{font-size:.7rem;letter-spacing:.08em;color:rgba(253,246,240,.5);min-height:1.4em}
+
+/* S3 */
+.big-name{font-style:italic;font-size:clamp(4rem,18vw,12rem);line-height:.9;padding:0 .1em;background:linear-gradient(140deg,var(--cream) 0%,var(--blush) 45%,var(--fog) 100%);-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;opacity:0;transform:scale(.92);transition:all 1.2s cubic-bezier(.16,1,.3,1)}
+#s3.active .big-name{opacity:1;transform:none}
+.big-name.glitch{animation:gl .4s steps(3) forwards}
+@keyframes gl{0%{filter:drop-shadow(3px 0 var(--blush)) drop-shadow(-3px 0 var(--fog))}50%{filter:drop-shadow(-5px 0 var(--green)) blur(.8px)}100%{filter:none}}
+.sub{font-size:.6rem;letter-spacing:.2em;color:rgba(201,169,110,.45);text-transform:uppercase;margin-top:18px;opacity:0;transition:opacity .8s ease .6s}
+#s3.active .sub{opacity:1}
+
+/* S4 */
+.term{width:min(540px,92vw);border:1px solid rgba(255,255,255,.07);border-radius:4px;background:rgba(6,4,13,.7);backdrop-filter:blur(12px);overflow:hidden;transform:translateY(18px);opacity:0;transition:all 1s ease .2s}
+#s4.active .term{transform:none;opacity:1}
+.term-bar{padding:9px 14px;background:rgba(255,255,255,.03);border-bottom:1px solid rgba(255,255,255,.05);display:flex;align-items:center;gap:7px}
+.td{width:9px;height:9px;border-radius:50%}.td.r{background:#ff6b6b}.td.y{background:var(--gold)}.td.g{background:var(--green)}
+.t-title{font-size:.52rem;letter-spacing:.14em;color:var(--muted);margin-left:6px}
+.term-body{padding:22px 26px 28px;text-align:left}
+.cmd{font-size:.6rem;color:rgba(168,230,200,.45);margin-bottom:14px;word-break:break-word}
+.cmd b{color:var(--gold);font-weight:400}
+.msg{font-size:clamp(1rem,3.4vw,1.2rem);line-height:1.9;color:rgba(253,246,240,.78)}
+.msg em{color:var(--blush)}
+.msg p+p{margin-top:14px}
+
+/* S5 */
+.final-name{font-size:clamp(1.8rem,7vw,3.2rem);color:var(--cream);letter-spacing:.06em;margin-bottom:28px;line-height:1.2}
+#final-msg{font-style:italic;font-size:clamp(1.1rem,3.4vw,1.45rem);color:rgba(242,207,200,.85);line-height:1.7;max-width:480px;min-height:3.4em}
+.sig{margin-top:36px;font-size:.52rem;letter-spacing:.2em;color:rgba(201,169,110,.35);text-transform:uppercase}
+
+/* S6 */
+.choice-q{font-size:clamp(1.3rem,4.4vw,2.2rem);color:var(--cream);line-height:1.4;margin-bottom:8px}
+.choice-sub{font-size:.6rem;letter-spacing:.1em;color:rgba(168,230,200,.4);margin:10px 0 32px}
+.btn-row{display:flex;gap:16px;justify-content:center}
+
+/* S7 */
+#unlock-chars{font-size:clamp(.9rem,3.5vw,1.6rem);letter-spacing:.2em;color:var(--green);min-height:2em;margin-bottom:24px}
+#unlock-final{font-style:italic;font-size:clamp(1.6rem,5.5vw,2.8rem);color:var(--blush);opacity:0;transform:scale(.94);transition:all 1s ease}
+#unlock-final.show{opacity:1;transform:none}
+
+/* S8 */
+#s8{padding:0}
+.carousel{position:relative;width:100%;height:100%}
+.photo-wrap{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;opacity:0;transition:opacity .8s ease;pointer-events:none;padding:0 16px 40px}
+.photo-wrap.active{opacity:1;pointer-events:all}
+.photo-wrap.glitching{animation:pg .35s steps(3) forwards}
+@keyframes pg{33%{filter:hue-rotate(90deg) saturate(3);transform:translate(-4px,2px)}66%{filter:hue-rotate(180deg) brightness(1.5);transform:translate(3px,-2px)}}
+.photo-wrap img{max-width:min(460px,88vw);max-height:58vh;object-fit:cover;border-radius:3px;border:1px solid rgba(255,255,255,.08);box-shadow:0 0 40px rgba(242,207,200,.1)}
+.photo-caption{margin-top:16px;font-size:.8rem;letter-spacing:.04em;color:rgba(242,207,200,.85);max-width:380px;line-height:1.8}
+.nav-row{position:fixed;bottom:32px;left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:18px;z-index:30;white-space:nowrap}
+.nav-row .btn{padding:8px 20px;font-size:.56rem;background:rgba(6,4,13,.7)}
+#photo-counter{font-size:.52rem;letter-spacing:.2em;color:var(--muted)}
+
+/* S9 */
+#end-line{font-size:clamp(1rem,3.4vw,1.25rem);line-height:1.9;color:rgba(253,246,240,.75);max-width:520px;min-height:1.4em}
+#end-sub{margin-top:24px;font-size:.52rem;letter-spacing:.22em;color:rgba(201,169,110,.35);text-transform:uppercase;opacity:0;transition:opacity 1.2s ease}
+#end-sub.show{opacity:1}
+
+.spark{position:fixed;pointer-events:none;z-index:200;animation:sf 1.6s ease-out forwards}
+@keyframes sf{0%{opacity:1}100%{opacity:0;transform:translate(var(--dx),var(--dy)) scale(.2) rotate(var(--dr))}}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<canvas id="bg"></canvas>
+<div id="cursor"></div><div id="cursor-dot"></div>
+<audio id="bgm" src="music.mp3" loop preload="auto"></audio>
+
+<!-- LOCK -->
+<div id="lock" class="scene active">
+  <p class="tag" style="color:var(--green)">// accès restreint</p>
+  <p class="q serif">Quel est le surnom que tu as mis sur le numéro de Tekashi ?</p>
+  <input id="pw" type="text" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="mot de passe"/>
+  <button class="btn yes" onclick="tryPw()">Entrer</button>
+  <p class="warn" id="lk-msg"></p>
+</div>
+
+<!-- S0 -->
+<div id="s0" class="scene">
+  <div class="orb"><div class="ring"></div><div class="ring2"></div><div class="core"></div></div>
+  <p class="boot">LOVE.OS // booting...</p>
+</div>
+
+<!-- S1 -->
+<div id="s1" class="scene">
+  <p class="tag" style="color:var(--green)">✦ System Initializing ✦</p>
+  <div class="lines">
+    <div class="ln">[ LOVE.OS v3.0 ] <span class="ok">LOADED</span></div>
+    <div class="ln">target: <span class="val">emma.soul</span></div>
+    <div class="ln">scanning emotional signature... <span class="ok">DONE</span></div>
+    <div class="ln">kindness index: <span class="val">off the charts</span></div>
+    <div class="ln">anniversary protocol: <span class="ok">ACTIVE</span></div>
+    <div class="ln">status: <span class="gt">IDENTITY CONFIRMED ✦</span></div>
+  </div>
+</div>
+
+<!-- S2 -->
+<div id="s2" class="scene">
+  <p class="tag">// Deep scan in progress</p>
+  <div class="bar-wrap"><div id="scan-bar"></div></div>
+  <p id="scan-text"></p>
+</div>
+
+<!-- S3 -->
+<div id="s3" class="scene">
+  <p class="tag" style="color:var(--muted)">// Identity Confirmed</p>
+  <div class="big-name serif" id="big-name">Emma</div>
+  <p class="sub">signal: UNIQUE · presence: UNDENIABLE</p>
+</div>
+
+<!-- S4 -->
+<div id="s4" class="scene">
+  <div class="term">
+    <div class="term-bar"><div class="td r"></div><div class="td y"></div><div class="td g"></div><span class="t-title">birthday_message.exe</span></div>
+    <div class="term-body">
+      <div class="cmd"><b>$</b> run affection_module --target="Emma" --date=12.12.2026</div>
+      <div class="msg serif">
+        <p>Il y a des personnes qui rendent une journée meilleure sans même s’en rendre compte. Toi, tu fais ça <em>juste en étant toi.</em></p>
+        <p>Ta façon d’être, ton énergie, ta présence : ce sont des choses qu’on n’oublie pas, longtemps après.</p>
+        <p>Aujourd’hui c’est ton jour. Et franchement, <em>le monde est meilleur avec toi dedans.</em> 🕯️<span class="blink-cur"></span></p>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- S5 -->
+<div id="s5" class="scene">
+  <p class="tag">✦ Output Final ✦</p>
+  <div class="final-name serif">Joyeux Anniversaire,<br/>Emma.</div>
+  <div id="final-msg" class="serif"></div>
+  <p class="sig">// coded with love · 12.12.2026</p>
+</div>
+
+<!-- S6 -->
+<div id="s6" class="scene">
+  <p class="tag" style="color:var(--muted)">// nouvelle séquence détectée</p>
+  <p class="choice-q serif">This experience contains memories.</p>
+  <p class="choice-q serif">Do you want to continue?</p>
+  <p class="choice-sub">// accès restreint · confirmation requise</p>
+  <div class="btn-row">
+    <button class="btn yes" onclick="choiceYes()">YES</button>
+    <button class="btn" onclick="choiceNo()">NO</button>
+  </div>
+  <p class="warn" id="warn-msg"></p>
+</div>
+
+<!-- S7 -->
+<div id="s7" class="scene">
+  <div id="unlock-chars"></div>
+  <div id="unlock-final" class="serif">MEMORIES UNLOCKED ✦</div>
+</div>
+
+<!-- S8 -->
+<div id="s8" class="scene">
+  <div class="carousel">
+    <div class="photo-wrap active" id="pw0"><img src="pic1.jpg" alt=""/><p class="photo-caption">Aujourd’hui, on célèbre la belle personne que tu es, bien au-delà de ce qu’on voit…</p></div>
+    <div class="photo-wrap" id="pw1"><img src="pic2.jpg" alt=""/><p class="photo-caption">Derrière cette allure forte, il y a une personne vraie qui mérite le meilleur.</p></div>
+    <div class="photo-wrap" id="pw2"><img src="pic3.jpg" alt=""/><p class="photo-caption">Reste exactement comme tu es : simple, vraie et précieuse. Joyeux anniversaire à toi.</p></div>
+    <div class="photo-wrap" id="pw3"><img src="pic4.jpg" alt=""/><p class="photo-caption">moins d’immaturité 😩</p></div>
+  </div>
+  <div class="nav-row">
+    <button class="btn" onclick="prevPhoto()">← prev</button>
+    <span id="photo-counter">01 / 04</span>
+    <button class="btn" onclick="nextPhoto()">next →</button>
+  </div>
+</div>
+
+<!-- S9 -->
+<div id="s9" class="scene">
+  <div id="end-line" class="serif"></div>
+  <p id="end-sub">// LOVE.OS · session terminée</p>
+</div>
+
+<script>
+const $=id=>document.getElementById(id);
+
+// CURSOR
+let mx=0,my=0,cx=0,cy=0;
+document.addEventListener('mousemove',e=>{mx=e.clientX;my=e.clientY;$('cursor-dot').style.left=mx+'px';$('cursor-dot').style.top=my+'px'});
+(function lc(){cx+=(mx-cx)*.13;cy+=(my-cy)*.13;$('cursor').style.left=cx+'px';$('cursor').style.top=cy+'px';requestAnimationFrame(lc)})();
+
+// SPARKS
+const EM=['🌸','✨','💫','🩷','🌙','⭐','🫧','💖'];
+document.addEventListener('click',e=>{
+  for(let i=0;i<12;i++){
+    const s=document.createElement('div');s.className='spark';
+    s.textContent=EM[Math.random()*EM.length|0];
+    const a=Math.random()*Math.PI*2,d=60+Math.random()*110;
+    s.style.left=e.clientX+'px';s.style.top=e.clientY+'px';
+    s.style.setProperty('--dx',Math.cos(a)*d+'px');
+    s.style.setProperty('--dy',Math.sin(a)*d+'px');
+    s.style.setProperty('--dr',(Math.random()-.5)*130+'deg');
+    s.style.animationDelay=Math.random()*.2+'s';
+    s.style.fontSize=(.6+Math.random()*.9)+'rem';
+    document.body.appendChild(s);setTimeout(()=>s.remove(),1900);
+  }
+});
+
+// BACKGROUND (poussières lumineuses)
+const cv=$('bg'),g=cv.getContext('2d');let W,H;const P=[];
+function rs(){W=cv.width=innerWidth;H=cv.height=innerHeight}
+rs();addEventListener('resize',rs);
+for(let i=0;i<70;i++)P.push({x:Math.random(),y:Math.random(),r:Math.random()*1.4+.3,v:Math.random()*.0004+.0001,a:Math.random()*6});
+(function f(){
+  g.clearRect(0,0,W,H);g.fillStyle='#f2cfc8';
+  P.forEach(p=>{p.y-=p.v;p.a+=.012;if(p.y<0)p.y=1;g.globalAlpha=.2+.4*Math.abs(Math.sin(p.a));g.beginPath();g.arc(p.x*W,p.y*H,p.r,0,7);g.fill()});
+  requestAnimationFrame(f);
+})();
+
+// SCENES
+const ALL=['lock','s0','s1','s2','s3','s4','s5','s6','s7','s8','s9'];
+function show(id){ALL.forEach(x=>$(x).classList.remove('active'));$(id).classList.add('active')}
+
+// LOCK
+let fails=0;const bad=['Accès refusé.','Ce n’est pas ça…','Réfléchis bien 🙂'];
+function tryPw(){
+  const v=$('pw').value.trim().toLowerCase().replace(/\s+/g,'');
+  if(v==='moussa'){const a=$('bgm');a.volume=.6;a.play().catch(()=>{});boot();return}
+  const i=$('pw');i.classList.remove('shake');void i.offsetWidth;i.classList.add('shake');
+  const m=bad[Math.min(fails,bad.length-1)];fails++;
+  $('lk-msg').textContent=m+(fails>=3?' // indice : 6 lettres, commence par M':'');
+}
+$('pw').addEventListener('keydown',e=>{if(e.key==='Enter')tryPw()});
+
+// TIMELINE
+function boot(){
+  [[0,'s0'],[2200,'s1',runS1],[7400,'s2',runS2],[13000,'s3',runS3],[17500,'s4'],[27500,'s5',runS5]]
+  .forEach(([t,id,fn])=>setTimeout(()=>{show(id);fn&&fn()},t));
+}
+function runS1(){document.querySelectorAll('#s1 .ln').forEach((l,i)=>setTimeout(()=>l.classList.add('on'),400+i*900))}
+function runS2(){
+  setTimeout(()=>$('scan-bar').classList.add('full'),100);
+  const ph=['Analyse en cours...','Signature détectée...','Sourire : INCOMPARABLE','Présence : INOUBLIABLE','Lumière : SYSTÈME SATURÉ ✦'];
+  let i=0;const iv=setInterval(()=>{$('scan-text').textContent=ph[i++];if(i>=ph.length)clearInterval(iv)},900);
+}
+function runS3(){const n=$('big-name');setTimeout(()=>{n.classList.add('glitch');setTimeout(()=>n.classList.remove('glitch'),500)},800)}
+function runS5(){
+  const t='Il y a des gens qu’on remercie d’exister. Tu en fais partie. ✦';
+  const el=$('final-msg');let i=0;
+  const iv=setInterval(()=>{
+    el.innerHTML=t.slice(0,i++)+'<span class="blink-cur"></span>';
+    if(i>t.length){clearInterval(iv);setTimeout(()=>show('s6'),3200)}
+  },45);
+}
+
+// S6
+const noLines=['Tu es sûre ?','...vraiment sûre ?','Ok... comme tu veux 🙂','(elle ment lol)'];let noCount=0;
+function choiceNo(){$('warn-msg').textContent=noLines[Math.min(noCount++,noLines.length-1)]}
+function choiceYes(){show('s7');runS7()}
+
+// S7
+function runS7(){
+  const ch='ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789@#$%✦★';let tick=0;
+  const iv=setInterval(()=>{
+    let s='';for(let i=0;i<16;i++)s+=ch[Math.random()*ch.length|0];
+    $('unlock-chars').textContent=s;
+    if(++tick>24){clearInterval(iv);$('unlock-chars').textContent='';$('unlock-final').classList.add('show');setTimeout(()=>show('s8'),1800)}
+  },80);
+}
+
+// S8
+let cur=0;const N=4;
+function updatePhoto(n){
+  const old=$('pw'+cur);old.classList.add('glitching');
+  setTimeout(()=>{
+    old.classList.remove('active','glitching');cur=n;$('pw'+cur).classList.add('active');
+    $('photo-counter').textContent=String(cur+1).padStart(2,'0')+' / '+String(N).padStart(2,'0');
+  },350);
+}
+function nextPhoto(){if(cur===N-1){show('s9');runS9()}else updatePhoto(cur+1)}
+function prevPhoto(){if(cur>0)updatePhoto(cur-1)}
+
+// S9
+function runS9(){
+  const L=[
+    'Aujourd’hui, c’est ton jour, Emma.',
+    'Je te souhaite une année pleine de rires, de paix et de belles surprises. ✨',
+    'Que tout ce que tu entreprends avance,',
+    'que les gens qui comptent restent près de toi,',
+    'et que tu gardes toujours cette lumière qui n’est qu’à toi. 💫',
+    'Brille encore plus fort, profite de chaque instant.',
+    'N’oublie jamais à quel point tu comptes. 🫶',
+    'Joyeux anniversaire, avec tout mon cœur. ❤️'
+  ];
+  const el=$('end-line');let li=0,ci=0;
+  (function t(){
+    if(li>=L.length){$('end-sub').classList.add('show');return}
+    ci++;
+    el.innerHTML=L.slice(0,li).join('<br>')+(li?'<br>':'')+L[li].slice(0,ci)+'<span class="blink-cur"></span>';
+    if(ci>=L[li].length){li++;ci=0;setTimeout(t,700)}else setTimeout(t,32);
+  })();
+}
+</script>
+</body>
+</html>
